@@ -28,6 +28,11 @@ on:
         description: 'Name of acceptance test suite to run (e.g. "interested-donor/make-a-donation").'
         required: true
         type: string
+      target_branch:
+        description: 'Branch name to check out (defaults to workflow ref).'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   setup_merge_sha:
@@ -56,22 +61,8 @@ jobs:
           MATRIX=$(seq 1 "$NUM_RUNS" | jq -R . | jq -s -c .)
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
-  build:
-    name: Build the app, and store build files as an artifact
-    needs: setup_merge_sha
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout repository so that local actions can be used
-        uses: actions/checkout@v4
-      - name: Merge develop and set up dependencies
-        uses: ./.github/actions/merge-develop-and-set-up-dependencies
-        with:
-          merge_sha: ${{ needs.setup_merge_sha.outputs.develop_sha }}
-      - name: Generate build files
-        uses: ./.github/actions/generate-build-files
-
   run_acceptance_test:
-    needs: [build, generate-matrix, setup_merge_sha]
+    needs: [generate-matrix, setup_merge_sha]
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -92,12 +83,15 @@ jobs:
           fi
       - name: Checkout repository so that local actions can be used
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch || github.ref_name }}
       - name: Merge develop and set up dependencies
         uses: ./.github/actions/merge-develop-and-set-up-dependencies
         with:
           merge_sha: ${{ needs.setup_merge_sha.outputs.develop_sha }}
-      - name: Generate build files
-        uses: ./.github/actions/generate-build-files
+      - name: Build (prod)
+        shell: bash
+        run: python -m scripts.build --prod_env
       - name: Generate modified suite name for artifacts
         id: generate_suite_name_for_artifacts
         # Replace slashes in the filename with underscores.
@@ -111,3 +105,33 @@ jobs:
           viewport-type: ${{ matrix.viewport-type }}
           enable-screen-recording: true
           modified-suite-name-for-uploads: ${{ steps.generate_suite_name_for_artifacts.outputs.MODIFIED_SUITE_NAME }}
+      - name: Convert and stage video recordings
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/recorded-videos
+          idx=0
+          while IFS= read -r -d '' f; do
+            idx=$((idx + 1))
+            base="${{ matrix.viewport-type }}-$(echo '${{ inputs.test_suite }}' | sed 's|.*/||')-${idx}"
+            if command -v ffmpeg >/dev/null 2>&1 && [[ "$f" == *.webm ]]; then
+              ffmpeg -y -i "$f" -c:v libx264 -pix_fmt yuv420p "/tmp/recorded-videos/${base}.mp4" || cp "$f" "/tmp/recorded-videos/"
+            else
+              cp "$f" "/tmp/recorded-videos/${base}.${f##*.}"
+            fi
+          done < <(find /home/runner/work/oppia/oppia_full_stack_test_video_recordings -type f \( -name '*.webm' -o -name '*.mp4' \) -print0)
+          ls -la /tmp/recorded-videos /home/runner/work/oppia/oppia_full_stack_test_playwright_results || true
+      - name: Upload recorded videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorded-videos_${{ steps.generate_suite_name_for_artifacts.outputs.MODIFIED_SUITE_NAME }}
+          path: /tmp/recorded-videos
+          if-no-files-found: warn
+      - name: Upload Playwright traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorded-traces_${{ steps.generate_suite_name_for_artifacts.outputs.MODIFIED_SUITE_NAME }}
+          path: /home/runner/work/oppia/oppia_full_stack_test_playwright_results
+          if-no-files-found: warn
