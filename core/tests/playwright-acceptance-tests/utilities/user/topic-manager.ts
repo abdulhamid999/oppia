@@ -176,6 +176,29 @@ const addStudyGuideSectionModalSaveButton =
   '.e2e-test-add-study-guide-section-modal-save-button';
 const studyGuideSectionTileSelector = (sectionIndex: number): string =>
   `.e2e-test-study-guide-section-${sectionIndex}`;
+const questionContainerSelector = '.e2e-test-skill-questions-container';
+const skillPreviewContainerSelector = '.e2e-test-skill-preview-container';
+const questionPreviewTab = '.e2e-test-question-preview-tab';
+const navigationDropdown = '.e2e-test-mobile-skill-nav-dropdown-icon';
+const mobilePreviewTab = '.e2e-test-mobile-preview-tab';
+const questionTextInput = '.e2e-test-question-text-input';
+const questionContentSelector = '.e2e-test-conversation-content';
+const numericInputInteractionField = '.e2e-test-conversation-input';
+const questionTextSelector = '.e2e-test-question-text';
+const questionDifficultyHeaderSelector = '.e2e-test-question-difficulty-header';
+const linkAnotherSkillToQuestionButton = '.e2e-test-link-another-skill-button';
+const skillLinkageDescriptionSelector = '.e2e-test-skill-linkage-description';
+const skillSelectionModalSelector = '.e2e-test-skill-container';
+const skillSelectionItemSelector = '.e2e-test-skill-selection-item';
+const skillNameInputSelector = '.e2e-test-skill-name-input';
+const radioInnerCircleContainerSelector = '.mat-radio-container';
+const confirmSkillSelectionButtonSelector =
+  '.e2e-test-confirm-skill-selection-button';
+const successToastSelector = '.toast-success';
+const editQuestionButtons = '.e2e-test-edit-question-button';
+const linkOffIcon = '.link-off-icon';
+const removeQuestionConfirmationButtonSelector =
+  '.e2e-test-remove-question-confirmation-button';
 
 export class TopicManager extends BaseUser {
   /**
@@ -1211,6 +1234,313 @@ export class TopicManager extends BaseUser {
       console.error(error instanceof Error ? error.stack : error);
       throw error;
     }
+  }
+
+  /**
+   * Navigate to the skill's question preview tab.
+   */
+  async navigateToQuestionPreviewTab(): Promise<void> {
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileOptionsSelector);
+      await this.clickOnElementWithSelector(mobileOptionsSelector);
+
+      await this.expectElementToBeVisible(navigationDropdown);
+      const navDropdownElements = await this.page.$$(navigationDropdown);
+      await this.waitForElementToBeClickable(navDropdownElements[1]);
+      await navDropdownElements[1].click();
+
+      await this.expectElementToBeVisible(mobilePreviewTab);
+      await this.clickOnElementWithSelector(mobilePreviewTab);
+    } else {
+      await this.expectElementToBeVisible(questionPreviewTab);
+      await this.clickAndWaitForNavigation(questionPreviewTab, true);
+    }
+
+    await this.expectElementToBeVisible(skillPreviewContainerSelector);
+  }
+
+  /**
+   * Preview a question by typing its text and pressing Enter.
+   * @param {string} questionText - The text of the question to preview.
+   */
+  async previewQuestion(questionText: string): Promise<void> {
+    await this.expectElementToBeVisible(questionTextInput);
+    await this.clearAllTextFrom(questionTextInput);
+    await this.typeInInputField(questionTextInput, questionText);
+    await this.page.keyboard.press('Enter');
+
+    await this.expectElementValueToBe(questionTextInput, questionText);
+  }
+
+  /**
+   * Verify the preview question text contains the expected text.
+   * @param {string} expectedText - The expected question text.
+   */
+  async expectPreviewQuestionText(expectedText: string): Promise<void> {
+    await this.expectTextContentToContain(
+      questionContentSelector,
+      expectedText
+    );
+  }
+
+  /**
+   * Verify the preview interaction type matches the expected interaction.
+   * @param {string} expectedType - The expected interaction type.
+   */
+  async expectPreviewInteractionType(expectedType: string): Promise<void> {
+    let selector: string;
+    switch (expectedType) {
+      case 'Numeric Input':
+        selector = numericInputInteractionField;
+        break;
+      default:
+        throw new Error(`Unsupported interaction type: ${expectedType}`);
+    }
+
+    await this.expectElementToBeVisible(selector);
+  }
+
+  /**
+   * Check whether a question with the given text is visible in the list.
+   * @param {string} question - The question text to look for.
+   * @returns {Promise<ElementHandle<Element>>} The matching question element.
+   */
+  async expectQuestionToBeVisible(
+    question: string
+  ): Promise<ElementHandle<Element>> {
+    await this.page.waitForFunction(
+      ({selector, expectedText}) => {
+        const elements = document.querySelectorAll(selector);
+        return Array.from(elements).some(
+          el => el.textContent?.trim() === expectedText
+        );
+      },
+      {selector: questionTextSelector, expectedText: question}
+    );
+
+    const questionElements = await this.page.$$(questionTextSelector);
+    let requiredQuestionElement: ElementHandle<Element> | null = null;
+    for (const questionElement of questionElements) {
+      const text = await this.page.evaluate(
+        el => el.textContent?.trim(),
+        questionElement
+      );
+      if (text === question) {
+        requiredQuestionElement = questionElement;
+        break;
+      }
+    }
+
+    if (!requiredQuestionElement) {
+      throw new Error(`Question ${question} not found.`);
+    }
+
+    showMessage(`Question ${question} is visible.`);
+    return requiredQuestionElement;
+  }
+
+  /**
+   * Check that a question with the given text is not visible in the list.
+   * @param {string} question - The question text to check for absence.
+   */
+  async expectQuestionToNotBeVisible(question: string): Promise<void> {
+    await this.page.waitForFunction(
+      ({selector, text}) => {
+        const elements = document.querySelectorAll(selector);
+        return Array.from(elements).every(
+          el => el.textContent?.trim() !== text
+        );
+      },
+      {selector: questionTextSelector, text: question}
+    );
+  }
+
+  /**
+   * Open the question editor for the specified question.
+   * @param {string} question - The question text to open.
+   */
+  async openQuestionEditor(question: string): Promise<void> {
+    const questionElement = await this.expectQuestionToBeVisible(question);
+
+    await this.waitForElementToStabilize(questionElement);
+    await questionElement.click();
+    await this.expectElementToBeVisible(addQuestionButton, false);
+    await this.expectElementToBeVisible(questionDifficultyHeaderSelector);
+  }
+
+  /**
+   * Check whether a skill is visible in the skill selection modal.
+   * @param {string} skillName - The skill name to find.
+   * @param {boolean} visible - Whether the skill should be visible.
+   * @returns {Promise<ElementHandle<Element> | null>} The matching element.
+   */
+  async expectSkillInSkillSelectionModalToBeVisible(
+    skillName: string,
+    visible: boolean = true
+  ): Promise<ElementHandle<Element> | null> {
+    await this.waitForPageToFullyLoad();
+    await this.expectElementToBeVisible(skillSelectionModalSelector);
+    const skillVisible = await this.isElementVisible(
+      skillSelectionItemSelector
+    );
+    if (!skillVisible) {
+      if (visible) {
+        throw new Error(
+          `Skill ${skillName} is not visible in the skill selection modal.`
+        );
+      }
+      showMessage(
+        `Skill ${skillName} is not visible in the skill selection modal.`
+      );
+      return null;
+    }
+
+    const skillElements = await this.page.$$(skillSelectionItemSelector);
+    for (const skillElement of skillElements) {
+      const foundSkillName = await this.page.evaluate(
+        (el: Element) => el.textContent?.trim(),
+        skillElement
+      );
+      if (skillName === foundSkillName) {
+        if (visible) {
+          return skillElement;
+        }
+        throw new Error(
+          `Skill ${skillName} is visible in the skill selection modal.`
+        );
+      }
+    }
+
+    if (visible) {
+      throw new Error(
+        `Skill ${skillName} is not visible in the skill selection modal.`
+      );
+    }
+    showMessage(
+      `Skill ${skillName} is not visible in the skill selection modal.`
+    );
+    return null;
+  }
+
+  /**
+   * Fill the skill name input field in the skill selection modal.
+   * @param {string} skillName - The skill name to fill in.
+   */
+  async fillSkillNameInSkillSelectionModal(skillName: string): Promise<void> {
+    await this.expectElementToBeVisible(skillNameInputSelector);
+    await this.typeInInputField(skillNameInputSelector, skillName);
+    await this.expectElementValueToBe(skillNameInputSelector, skillName);
+  }
+
+  /**
+   * Select a skill in the skill selection modal and click Done.
+   * @param {string} skillName - The name of the skill to select.
+   */
+  async selectSkillAndClickOnDoneInSkillSelectionModal(
+    skillName: string
+  ): Promise<void> {
+    const skillElement =
+      await this.expectSkillInSkillSelectionModalToBeVisible(skillName);
+    if (!skillElement) {
+      throw new Error(`Skill ${skillName} not found in Skill Selection Modal`);
+    }
+
+    const radioInnerCircleElement = await skillElement.waitForSelector(
+      radioInnerCircleContainerSelector
+    );
+    if (!radioInnerCircleElement) {
+      throw new Error('Radio inner circle selector not found');
+    }
+
+    await radioInnerCircleElement.click();
+    await this.clickOnElementWithSelector(confirmSkillSelectionButtonSelector);
+    await this.expectElementToBeVisible(
+      confirmSkillSelectionButtonSelector,
+      false
+    );
+  }
+
+  /**
+   * Link another skill to the currently open question.
+   * @param {string} skillName - Name of the skill to link.
+   */
+  async linkAnotherSkillToQuestion(skillName: string): Promise<void> {
+    await this.expectElementToBeVisible(questionDifficultyHeaderSelector);
+    await this.expectElementToBeVisible(linkAnotherSkillToQuestionButton);
+    await this.clickOnElementWithSelector(linkAnotherSkillToQuestionButton);
+    await this.fillSkillNameInSkillSelectionModal(skillName);
+    await this.selectSkillAndClickOnDoneInSkillSelectionModal(skillName);
+    await this.expectElementToBeVisible(successToastSelector);
+
+    await this.page.waitForFunction(
+      ({selector, expectedText}) => {
+        const elements = document.querySelectorAll(selector);
+        return Array.from(elements).some(
+          el => el.textContent?.trim() === expectedText
+        );
+      },
+      {selector: skillLinkageDescriptionSelector, expectedText: skillName}
+    );
+  }
+
+  /**
+   * Verify that the Save Question button is disabled.
+   */
+  async expectSaveQuestionButtonDisabled(): Promise<void> {
+    await expect(this.page.locator(saveQuestionButton)).toBeDisabled();
+  }
+
+  /**
+   * Save the question and expect the commit message modal to appear.
+   * @param {string} commitMessage - Commit message for the question edit.
+   */
+  async saveQuestionAndExpectCommitModal(commitMessage: string): Promise<void> {
+    await this.clickOnElementWithSelector(saveQuestionButton);
+    await this.expectElementToBeVisible(saveChangesMessageInput);
+    await this.typeInInputField(saveChangesMessageInput, commitMessage);
+    await this.clickOnElementWithSelector(closeSaveModalButton);
+
+    await this.expectElementToBeVisible(saveQuestionButton, false);
+    await this.expectElementToBeVisible(successToastSelector);
+    await this.expectElementToBeVisible(questionContainerSelector);
+  }
+
+  /**
+   * Delete a question with the given text in the skill's question editor.
+   * @param {string} questionText - Text of the question to delete.
+   */
+  async deleteQuestion(questionText: string): Promise<void> {
+    await this.expectElementToBeVisible(editQuestionButtons);
+    const buttons = await this.page.$$(editQuestionButtons);
+
+    for (const button of buttons) {
+      await button.waitForSelector(questionTextSelector);
+      const text = await button.$eval(questionTextSelector, el =>
+        el.textContent?.trim()
+      );
+      if (text !== questionText) {
+        continue;
+      }
+
+      const deleteButton = await button.$(linkOffIcon);
+      if (!deleteButton) {
+        throw new Error(
+          `Link off icon not found for question "${questionText}"`
+        );
+      }
+
+      await this.waitForElementToBeClickable(deleteButton);
+      await deleteButton.click();
+
+      await this.expectElementToBeVisible(modalDiv);
+      await this.clickOnElementWithSelector(
+        removeQuestionConfirmationButtonSelector
+      );
+      await this.expectElementToBeVisible(modalDiv, false);
+      return;
+    }
+
+    throw new Error(`Question "${questionText}" not found`);
   }
 }
 export let TopicManagerFactory = (page: Page): TopicManager => {
