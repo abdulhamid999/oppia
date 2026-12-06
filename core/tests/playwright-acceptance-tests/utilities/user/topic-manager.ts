@@ -1454,7 +1454,12 @@ export class TopicManager extends BaseUser {
         await this.clickOnElementWithSelector(mobileChapterCollapsibleCard);
       }
     }
-    await this.expectElementToBeVisible(chapterTitleSelector, true, 60000);
+    await this.expectElementToBeVisible(
+      chapterTitleSelector,
+      true,
+      this.page,
+      60000
+    );
   }
 
   /**
@@ -1589,7 +1594,12 @@ export class TopicManager extends BaseUser {
 
       await this.expectChapterListIsVisible();
 
-      await this.expectElementToBeVisible(chapterTitleSelector, true, 60000);
+      await this.expectElementToBeVisible(
+      chapterTitleSelector,
+      true,
+      this.page,
+      60000
+    );
       const chapterTitles = await this.page.$$(chapterTitleSelector);
       const availableChapterNames: string[] = [];
 
@@ -1630,6 +1640,7 @@ export class TopicManager extends BaseUser {
             await this.expectElementToBeVisible(
               chapterEditorContainerSelector,
               true,
+              this.page,
               60000
             );
           }
