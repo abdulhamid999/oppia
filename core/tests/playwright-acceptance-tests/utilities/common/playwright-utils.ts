@@ -45,7 +45,7 @@ const LABEL_FOR_SUBMIT_BUTTON = 'Submit and start contributing';
 const errorModalSelector = '.oppia-error-modal-window';
 
 export class BaseUser {
-  readonly page: Page;
+  page: Page;
   userHasAcceptedCookies: boolean = false;
   username: string | null = null;
   email: string | null = null;
@@ -1417,6 +1417,21 @@ export class BaseUser {
     showMessage(
       `Element ${elementDesc} did not stabilize within ${timeout} ms`
     );
+  }
+
+  /**
+   * Creates a new tab in the browser and switches to it.
+   * @returns {Promise<Page>} The newly created Playwright page.
+   */
+  async createAndSwitchToNewTab(): Promise<Page> {
+    const newPage = await this.page.context().newPage();
+    await newPage.bringToFront();
+    this.page = newPage;
+    if (!pagesWithDialogHandler.has(newPage)) {
+      this.installPageDialogHandler();
+      pagesWithDialogHandler.add(newPage);
+    }
+    return newPage;
   }
 }
 

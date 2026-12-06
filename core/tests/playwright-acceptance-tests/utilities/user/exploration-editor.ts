@@ -16,7 +16,7 @@
  * @fileoverview Utility functions for the Exploration Editor page.
  */
 
-import {Page, ElementHandle} from '@playwright/test';
+import {expect, Page, ElementHandle} from '@playwright/test';
 import {BaseUser} from '../common/playwright-utils';
 import testConstants from '../common/test-constants';
 import {showMessage} from '../common/show-message';
@@ -2479,6 +2479,50 @@ export class ExplorationEditor extends BaseUser {
       );
     }
     showMessage(`Solutions contain "${expectedSolution}".`);
+  }
+
+  /**
+   * Creates an exploration with an interaction unsupported on mobile and
+   * verifies that publishing is disabled while saving the draft.
+   * @returns {Promise<string>} The exploration ID.
+   */
+  async createSimpleUnsupportedExploration(): Promise<string> {
+    await this.expectElementToBeVisible(stateEditSelector);
+
+    await this.createMinimalExploration(
+      'This is a test Math Exploration',
+      INTERACTION_TYPES.SET_INPUT
+    );
+
+    const lastInteraction = 'Last Card';
+    await this.waitForElementToBeClickable(destinationCardSelector);
+    await this.select(destinationCardSelector, '/');
+    await this.expectElementToBeVisible(addStateInput);
+    await this.typeInInputField(addStateInput, lastInteraction);
+    await this.clickOnElementWithSelector(addNewResponseButton);
+    await this.expectElementToBeVisible(correctAnswerInTheGroupSelector);
+    await this.clickOnElementWithSelector(correctAnswerInTheGroupSelector);
+
+    await this.editDefaultResponseFeedbackInExplorationEditorPage(
+      'Wrong Answer. Please try again'
+    );
+    await this.navigateToCard(lastInteraction);
+    await this.createMinimalExploration(
+      'This is last card',
+      INTERACTION_TYPES.END_EXPLORATION
+    );
+
+    await this.saveExplorationDraft();
+    const explorationId = await this.publishExplorationWithMetadata(
+      'Simple Math Exploration',
+      'This is goal here',
+      'Mathematics'
+    );
+
+    await expect(this.page.locator(saveChangesButton)).toBeDisabled();
+    showMessage('Publish Button is disabled, as expected');
+
+    return explorationId;
   }
 }
 
