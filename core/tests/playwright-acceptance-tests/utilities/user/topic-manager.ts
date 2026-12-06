@@ -179,8 +179,10 @@ const studyGuideSectionTileSelector = (sectionIndex: number): string =>
 const questionContainerSelector = '.e2e-test-skill-questions-container';
 const skillPreviewContainerSelector = '.e2e-test-skill-preview-container';
 const questionPreviewTab = '.e2e-test-question-preview-tab';
-const navigationDropdown = '.e2e-test-mobile-skill-nav-dropdown-icon';
-const mobilePreviewTab = '.e2e-test-mobile-preview-tab';
+const navigationDropdown =
+  'div.navbar-mobile-options .e2e-test-mobile-skill-nav-dropdown-icon';
+const mobilePreviewTab =
+  'div.navbar-mobile-options .e2e-test-mobile-preview-tab';
 const questionTextInput = '.e2e-test-question-text-input';
 const questionContentSelector = '.e2e-test-conversation-content';
 const numericInputInteractionField = '.e2e-test-conversation-input';
@@ -1245,9 +1247,7 @@ export class TopicManager extends BaseUser {
       await this.clickOnElementWithSelector(mobileOptionsSelector);
 
       await this.expectElementToBeVisible(navigationDropdown);
-      const navDropdownElements = await this.page.$$(navigationDropdown);
-      await this.waitForElementToBeClickable(navDropdownElements[1]);
-      await navDropdownElements[1].click();
+      await this.clickOnElementWithSelector(navigationDropdown);
 
       await this.expectElementToBeVisible(mobilePreviewTab);
       await this.clickOnElementWithSelector(mobilePreviewTab);
