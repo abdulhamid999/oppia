@@ -1595,11 +1595,11 @@ export class TopicManager extends BaseUser {
       await this.expectChapterListIsVisible();
 
       await this.expectElementToBeVisible(
-      chapterTitleSelector,
-      true,
-      this.page,
-      60000
-    );
+        chapterTitleSelector,
+        true,
+        this.page,
+        60000
+      );
       const chapterTitles = await this.page.$$(chapterTitleSelector);
       const availableChapterNames: string[] = [];
 
