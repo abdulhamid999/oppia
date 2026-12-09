@@ -1654,9 +1654,7 @@ export class TopicManager extends BaseUser {
               mobileCollapsibleCardHeaderSelector
             );
             if (elements.length < 5) {
-              throw new Error(
-                'Not enough collapsible card headers found.'
-              );
+              throw new Error('Not enough collapsible card headers found.');
             }
             await elements[4].click();
             await elements[3].click();
